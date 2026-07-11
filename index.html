@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="原価計算">
+<title>原価計算・損益分岐点シミュレーター</title>
+<style>
+  :root{
+    --primary:#2c7a4b; --primary-dark:#1f5c38; --accent:#e67e22;
+    --variable:#3498db; --fixed:#e74c3c; --bg:#f4f6f5; --card:#ffffff;
+    --text:#1f2d24; --muted:#6b7a70; --danger:#e74c3c; --safe:#27ae60;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;
+    background:var(--bg); color:var(--text); padding-bottom:40px;
+  }
+  header{
+    background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+    color:#fff; padding:18px 16px; position:sticky; top:0; z-index:20;
+    box-shadow:0 2px 8px rgba(0,0,0,0.15);
+  }
+  header h1{margin:0; font-size:1.15rem;}
+  header p{margin:4px 0 0; font-size:0.75rem; opacity:0.85;}
+  .container{padding:14px;}
+  .card{
+    background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px;
+    box-shadow:0 1px 4px rgba(0,0,0,0.08);
+  }
+  .card h2{
+    margin:0 0 12px; font-size:1rem; color:var(--primary-dark);
+    display:flex; align-items:center; gap:6px;
+  }
+  select, input[type=text], input[type=number]{
+    width:100%; padding:10px; border:1px solid #d8ded9; border-radius:8px;
+    font-size:0.95rem; background:#fff; color:var(--text);
+  }
+  input.num-input{
+    text-align:right; font-variant-numeric:tabular-nums; font-size:1.05rem;
+    letter-spacing:0.3px; font-weight:600;
+  }
+  label{font-size:0.8rem; color:var(--muted); display:block; margin-bottom:4px;}
+  .row{display:flex; gap:10px; margin-bottom:10px;}
+  .row > div{flex:1;}
+  .item-row{
+    display:flex; gap:6px; align-items:center; margin-bottom:8px;
+    background:#fafcfa; border-radius:8px; padding:8px; border:1px solid #eef1ee;
+  }
+  .item-row input[type=text]{flex:2; min-width:0;}
+  .item-row input[type=number]{flex:1.2; min-width:0;}
+  .type-toggle{
+    display:flex; border-radius:6px; overflow:hidden; border:1px solid #d8ded9; flex-shrink:0;
+  }
+  .type-toggle button{
+    border:none; padding:8px 8px; font-size:0.7rem; background:#fff; color:var(--muted); cursor:pointer;
+  }
+  .type-toggle button.active[data-type=variable]{background:var(--variable); color:#fff;}
+  .type-toggle button.active[data-type=fixed]{background:var(--fixed); color:#fff;}
+  .del-btn{
+    background:none; border:none; color:#bbb; font-size:1.2rem; padding:4px 6px; cursor:pointer; flex-shrink:0;
+  }
+  .add-btn{
+    width:100%; padding:10px; border:2px dashed var(--primary); background:#eef7f1;
+    color:var(--primary-dark); border-radius:8px; font-size:0.9rem; cursor:pointer; margin-top:4px;
+  }
+  .btn{
+    background:var(--primary); color:#fff; border:none; padding:11px 16px;
+    border-radius:8px; font-size:0.95rem; cursor:pointer; width:100%;
+  }
+  .btn.secondary{background:#fff; color:var(--primary-dark); border:1px solid var(--primary);}
+  .btn.small{width:auto; padding:8px 12px; font-size:0.82rem;}
+  .btn-row{display:flex; gap:8px;}
+  .btn-row .btn{flex:1;}
+  .results-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .result-box{
+    background:#f6faf7; border-radius:10px; padding:10px; text-align:center;
+    border:1px solid #e5efe7;
+  }
+  .result-box.highlight{background:#fff4e9; border-color:#f3d9b5;}
+  .result-box .label{font-size:0.72rem; color:var(--muted);}
+  .result-box .value{font-size:1.15rem; font-weight:700; margin-top:2px; color:var(--primary-dark);}
+  .result-box.highlight .value{color:var(--accent);}
+  .result-box .value.danger{color:var(--danger);}
+  .result-box .value.safe{color:var(--safe);}
+  .slider-block{margin-bottom:16px;}
+  .slider-block .slider-label{
+    display:flex; justify-content:space-between; font-size:0.85rem; margin-bottom:4px;
+  }
+  .slider-block .slider-label span.val{font-weight:700; color:var(--primary-dark);}
+  input[type=range]{width:100%;}
+  canvas{width:100%; height:220px; display:block;}
+  .legend{display:flex; gap:14px; font-size:0.75rem; margin-top:6px; flex-wrap:wrap;}
+  .legend span{display:flex; align-items:center; gap:4px;}
+  .legend i{width:12px; height:12px; border-radius:3px; display:inline-block;}
+  .saved-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px; background:#fafcfa; border-radius:8px; margin-bottom:6px; border:1px solid #eef1ee;
+  }
+  .saved-item .name{font-size:0.9rem;}
+  .saved-item .actions{display:flex; gap:6px;}
+  .saved-item button{
+    border:none; padding:6px 10px; border-radius:6px; font-size:0.78rem; cursor:pointer;
+  }
+  .load-b{background:var(--primary); color:#fff;}
+  .del-b{background:#fce8e8; color:var(--danger);}
+  .modal-overlay{
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:100;
+    align-items:center; justify-content:center; padding:20px;
+  }
+  .modal-overlay.show{display:flex;}
+  .modal-box{background:#fff; border-radius:14px; padding:20px; max-width:320px; width:100%;}
+  .modal-box p{font-size:0.9rem; margin-bottom:16px;}
+  .toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:#333; color:#fff; padding:10px 18px; border-radius:20px; font-size:0.85rem;
+    opacity:0; transition:opacity 0.3s; z-index:200; pointer-events:none;
+  }
+  .toast.show{opacity:1;}
+  .help{font-size:0.72rem; color:var(--muted); margin-top:6px; line-height:1.5;}
+  .tabbar{display:flex; gap:6px; margin-bottom:14px;}
+  .tabbar button{
+    flex:1; padding:10px; border-radius:8px; border:1px solid var(--primary);
+    background:#fff; color:var(--primary-dark); font-size:0.85rem; cursor:pointer;
+  }
+  .tabbar button.active{background:var(--primary); color:#fff;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌾 原価計算・損益分岐点シミュレーター</h1>
+  <p>業種別テンプレート ｜ 変動費・固定費 ｜ BEP自動計算</p>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>① 業種テンプレート選択</h2>
+    <label>業種</label>
+    <select id="industrySelect"></select>
+    <p class="help">選択すると標準的な科目が自動でセットされます。科目は後から自由に追加・編集・削除できます。</p>
+  </div>
+
+  <div class="card">
+    <h2>② 売上情報</h2>
+    <div class="row">
+      <div>
+        <label>数量(<span id="unitLabel1">kg</span>)</label>
+        <input type="text" inputmode="decimal" class="num-input" id="quantityInput" value="480">
+      </div>
+      <div>
+        <label>単価(円/<span id="unitLabel2">kg</span>)</label>
+        <input type="text" inputmode="decimal" class="num-input" id="priceInput" value="250">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>単位名(自由に変更可)</label>
+        <input type="text" id="unitInput" value="kg">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>③ 原価科目</h2>
+    <div id="itemsContainer"></div>
+    <button class="add-btn" id="addItemBtn">＋ 科目を追加</button>
+    <p class="help">各科目を「変動費」「固定費」に分類してください。変動費=売上・生産量に比例、固定費=生産量に関わらず一定。</p>
+  </div>
+
+  <div class="card">
+    <h2>④ 計算結果</h2>
+    <div class="results-grid">
+      <div class="result-box"><div class="label">売上高</div><div class="value" id="resRevenue">-</div></div>
+      <div class="result-box"><div class="label">変動費合計</div><div class="value" id="resVariable">-</div></div>
+      <div class="result-box"><div class="label">固定費合計</div><div class="value" id="resFixed">-</div></div>
+      <div class="result-box"><div class="label">原価合計</div><div class="value" id="resTotalCost">-</div></div>
+      <div class="result-box"><div class="label">利益</div><div class="value" id="resProfit">-</div></div>
+      <div class="result-box"><div class="label">変動費率</div><div class="value" id="resVarRate">-</div></div>
+      <div class="result-box highlight"><div class="label">損益分岐点売上高</div><div class="value" id="resBepRevenue">-</div></div>
+      <div class="result-box highlight"><div class="label">損益分岐点数量</div><div class="value" id="resBepQty">-</div></div>
+    </div>
+    <div class="results-grid" style="margin-top:10px;">
+      <div class="result-box" style="grid-column:1/3;">
+        <div class="label">安全余裕率(実際の売上が損益分岐点をどれだけ上回るか)</div>
+        <div class="value" id="resSafety">-</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⑤ 損益分岐点グラフ</h2>
+    <canvas id="bepChart"></canvas>
+    <div class="legend">
+      <span><i style="background:#e74c3c"></i>総原価線</span>
+      <span><i style="background:#27ae60"></i>売上高線</span>
+      <span><i style="background:#e67e22"></i>損益分岐点</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⑥ シミュレーション(what-if)</h2>
+    <div class="slider-block">
+      <div class="slider-label"><span>数量倍率</span><span class="val" id="simQtyVal">100%</span></div>
+      <input type="range" id="simQty" min="30" max="200" value="100">
+    </div>
+    <div class="slider-block">
+      <div class="slider-label"><span>単価倍率</span><span class="val" id="simPriceVal">100%</span></div>
+      <input type="range" id="simPrice" min="50" max="150" value="100">
+    </div>
+    <div class="slider-block">
+      <div class="slider-label"><span>変動費倍率(資材高騰など)</span><span class="val" id="simVarVal">100%</span></div>
+      <input type="range" id="simVar" min="70" max="150" value="100">
+    </div>
+    <div class="slider-block">
+      <div class="slider-label"><span>固定費倍率</span><span class="val" id="simFixVal">100%</span></div>
+      <input type="range" id="simFix" min="70" max="150" value="100">
+    </div>
+    <button class="btn secondary" id="resetSimBtn">シミュレーションをリセット</button>
+    <p class="help">スライダーを動かすと、上の「④計算結果」「⑤グラフ」がリアルタイムで再計算されます(実データは変更されません)。</p>
+  </div>
+
+  <div class="card">
+    <h2>⑦ 保存・呼び出し</h2>
+    <div class="row">
+      <div>
+        <label>プロジェクト名</label>
+        <input type="text" id="projectNameInput" placeholder="例:2026年 水田A区画">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="saveBtn">保存</button>
+      <button class="btn secondary" id="exportBtn">TSVコピー</button>
+    </div>
+    <div id="savedList" style="margin-top:12px;"></div>
+  </div>
+
+</div>
+
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal-box">
+    <p id="confirmText">この項目を削除しますか?</p>
+    <div class="btn-row">
+      <button class="btn secondary" id="confirmCancel">キャンセル</button>
+      <button class="btn" id="confirmOk" style="background:var(--danger);">削除</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- データ定義 ----------
+  var industryTemplates = {
+    rice: {
+      label: "農業(米生産)",
+      unit: "kg",
+      quantity: 480,
+      price: 250,
+      items: [
+        {name:"種籾代", amount:3000, type:"variable"},
+        {name:"肥料代", amount:15000, type:"variable"},
+        {name:"農薬代", amount:8000, type:"variable"},
+        {name:"乾燥調製費", amount:10000, type:"variable"},
+        {name:"農機具償却費", amount:20000, type:"fixed"},
+        {name:"労務費(自家)", amount:30000, type:"fixed"}
+      ]
+    },
+    vegetable: {
+      label: "農業(野菜生産)",
+      unit: "kg",
+      quantity: 1000,
+      price: 300,
+      items: [
+        {name:"種苗費", amount:8000, type:"variable"},
+        {name:"肥料費", amount:20000, type:"variable"},
+        {name:"農薬費", amount:10000, type:"variable"},
+        {name:"資材費(マルチ・支柱)", amount:15000, type:"variable"},
+        {name:"出荷資材費(段ボール等)", amount:12000, type:"variable"},
+        {name:"運賃・手数料", amount:10000, type:"variable"},
+        {name:"農機具償却費", amount:25000, type:"fixed"},
+        {name:"労務費", amount:40000, type:"fixed"}
+      ]
+    },
+    restaurant: {
+      label: "飲食店経営",
+      unit: "食",
+      quantity: 3000,
+      price: 900,
+      items: [
+        {name:"食材費", amount:900000, type:"variable"},
+        {name:"消耗品費(容器・割り箸)", amount:60000, type:"variable"},
+        {name:"人件費", amount:700000, type:"fixed"},
+        {name:"家賃", amount:300000, type:"fixed"},
+        {name:"水道光熱費", amount:150000, type:"fixed"}
+      ]
+    },
+    retail: {
+      label: "小売店",
+      unit: "個",
+      quantity: 2000,
+      price: 1200,
+      items: [
+        {name:"仕入原価", amount:1400000, type:"variable"},
+        {name:"包装費", amount:40000, type:"variable"},
+        {name:"廃棄ロス費", amount:30000, type:"variable"},
+        {name:"人件費", amount:400000, type:"fixed"},
+        {name:"家賃", amount:250000, type:"fixed"}
+      ]
+    },
+    manufacturing: {
+      label: "製造業",
+      unit: "個",
+      quantity: 5000,
+      price: 500,
+      items: [
+        {name:"直接材料費", amount:900000, type:"variable"},
+        {name:"直接労務費", amount:500000, type:"variable"},
+        {name:"直接経費", amount:100000, type:"variable"},
+        {name:"製造間接費(減価償却・修繕)", amount:300000, type:"fixed"}
+      ]
+    },
+    custom: {
+      label: "カスタム(白紙)",
+      unit: "個",
+      quantity: 100,
+      price: 1000,
+      items: [
+        {name:"科目1", amount:10000, type:"variable"},
+        {name:"科目2", amount:5000, type:"fixed"}
+      ]
+    }
+  };
+
+  var state = {
+    items: [],
+    quantity: 480,
+    price: 250,
+    unit: "kg"
+  };
+  var idCounter = 1;
+
+  // ---------- 要素取得 ----------
+  var industrySelect = document.getElementById("industrySelect");
+  var itemsContainer = document.getElementById("itemsContainer");
+  var addItemBtn = document.getElementById("addItemBtn");
+  var quantityInput = document.getElementById("quantityInput");
+  var priceInput = document.getElementById("priceInput");
+  var unitInput = document.getElementById("unitInput");
+  var unitLabel1 = document.getElementById("unitLabel1");
+  var unitLabel2 = document.getElementById("unitLabel2");
+
+  var simQty = document.getElementById("simQty");
+  var simPrice = document.getElementById("simPrice");
+  var simVar = document.getElementById("simVar");
+  var simFix = document.getElementById("simFix");
+  var simQtyVal = document.getElementById("simQtyVal");
+  var simPriceVal = document.getElementById("simPriceVal");
+  var simVarVal = document.getElementById("simVarVal");
+  var simFixVal = document.getElementById("simFixVal");
+  var resetSimBtn = document.getElementById("resetSimBtn");
+
+  var projectNameInput = document.getElementById("projectNameInput");
+  var saveBtn = document.getElementById("saveBtn");
+  var exportBtn = document.getElementById("exportBtn");
+  var savedList = document.getElementById("savedList");
+
+  var confirmModal = document.getElementById("confirmModal");
+  var confirmText = document.getElementById("confirmText");
+  var confirmOk = document.getElementById("confirmOk");
+  var confirmCancel = document.getElementById("confirmCancel");
+  var toast = document.getElementById("toast");
+
+  var canvas = document.getElementById("bepChart");
+  var ctx = canvas.getContext("2d");
+
+  var pendingDelete = null;
+
+  // ---------- ユーティリティ ----------
+  function yen(n){
+    if(isNaN(n) || !isFinite(n)) return "-";
+    return Math.round(n).toLocaleString("ja-JP") + "円";
+  }
+  function pct(n){
+    if(isNaN(n) || !isFinite(n)) return "-";
+    return (Math.round(n*10)/10) + "%";
+  }
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add("show");
+    setTimeout(function(){ toast.classList.remove("show"); }, 1800);
+  }
+  function safeLocalStorageGet(key){
+    try{ return localStorage.getItem(key); }catch(e){ return null; }
+  }
+  function safeLocalStorageSet(key, val){
+    try{ localStorage.setItem(key, val); return true; }catch(e){ return false; }
+  }
+  // 入力中の数値にカンマ区切りを付与(1000万円クラスでも読みやすく)
+  function formatNumberInput(raw){
+    raw = (raw === null || raw === undefined) ? "" : raw.toString();
+    raw = raw.replace(/[^\d.]/g, "");
+    var dotIndex = raw.indexOf(".");
+    var intPart, decPart;
+    if(dotIndex === -1){
+      intPart = raw; decPart = null;
+    } else {
+      intPart = raw.slice(0, dotIndex);
+      decPart = raw.slice(dotIndex + 1).replace(/\./g, "").slice(0, 2);
+    }
+    intPart = intPart.replace(/^0+(?=\d)/, "");
+    if(intPart === "") intPart = "0";
+    var withCommas = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (decPart === null) ? withCommas : (withCommas + "." + decPart);
+  }
+  function parseFormattedNumber(str){
+    if(!str) return 0;
+    var clean = str.toString().replace(/,/g, "");
+    var num = parseFloat(clean);
+    return isNaN(num) ? 0 : num;
+  }
+
+  // ---------- 業種セレクト初期化 ----------
+  Object.keys(industryTemplates).forEach(function(key){
+    var opt = document.createElement("option");
+    opt.value = key;
+    opt.textContent = industryTemplates[key].label;
+    industrySelect.appendChild(opt);
+  });
+
+  function loadIndustry(key){
+    var tpl = industryTemplates[key];
+    if(!tpl) return;
+    state.unit = tpl.unit;
+    state.quantity = tpl.quantity;
+    state.price = tpl.price;
+    state.items = tpl.items.map(function(it){
+      return {id: idCounter++, name: it.name, amount: it.amount, type: it.type};
+    });
+    quantityInput.value = formatNumberInput(state.quantity);
+    priceInput.value = formatNumberInput(state.price);
+    unitInput.value = state.unit;
+    unitLabel1.textContent = state.unit;
+    unitLabel2.textContent = state.unit;
+    renderItems();
+    recalcAndRender();
+  }
+
+  industrySelect.addEventListener("change", function(){
+    loadIndustry(industrySelect.value);
+  });
+
+  // ---------- 科目の描画 ----------
+  function renderItems(){
+    itemsContainer.innerHTML = "";
+    state.items.forEach(function(item){
+      var row = document.createElement("div");
+      row.className = "item-row";
+
+      var nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.value = item.name;
+      nameInput.addEventListener("input", function(){
+        item.name = nameInput.value;
+        recalcAndRender();
+      });
+
+      var amountInput = document.createElement("input");
+      amountInput.type = "text";
+      amountInput.inputMode = "decimal";
+      amountInput.className = "num-input";
+      amountInput.value = formatNumberInput(item.amount);
+      amountInput.addEventListener("input", function(){
+        var formatted = formatNumberInput(amountInput.value);
+        amountInput.value = formatted;
+        item.amount = parseFormattedNumber(formatted);
+        recalcAndRender();
+      });
+
+      var toggle = document.createElement("div");
+      toggle.className = "type-toggle";
+      var vBtn = document.createElement("button");
+      vBtn.textContent = "変動";
+      vBtn.dataset.type = "variable";
+      var fBtn = document.createElement("button");
+      fBtn.textContent = "固定";
+      fBtn.dataset.type = "fixed";
+      function updateToggleUI(){
+        vBtn.classList.toggle("active", item.type === "variable");
+        fBtn.classList.toggle("active", item.type === "fixed");
+      }
+      updateToggleUI();
+      vBtn.addEventListener("click", function(){
+        item.type = "variable";
+        updateToggleUI();
+        recalcAndRender();
+      });
+      fBtn.addEventListener("click", function(){
+        item.type = "fixed";
+        updateToggleUI();
+        recalcAndRender();
+      });
+      toggle.appendChild(vBtn);
+      toggle.appendChild(fBtn);
+
+      var delBtn = document.createElement("button");
+      delBtn.className = "del-btn";
+      delBtn.textContent = "✕";
+      delBtn.addEventListener("click", function(){
+        askConfirm("科目「" + item.name + "」を削除しますか?", function(){
+          state.items = state.items.filter(function(i){ return i.id !== item.id; });
+          renderItems();
+          recalcAndRender();
+        });
+      });
+
+      row.appendChild(nameInput);
+      row.appendChild(amountInput);
+      row.appendChild(toggle);
+      row.appendChild(delBtn);
+      itemsContainer.appendChild(row);
+    });
+  }
+
+  addItemBtn.addEventListener("click", function(){
+    state.items.push({id: idCounter++, name:"新規科目", amount:0, type:"variable"});
+    renderItems();
+    recalcAndRender();
+  });
+
+  quantityInput.addEventListener("input", function(){
+    var formatted = formatNumberInput(quantityInput.value);
+    quantityInput.value = formatted;
+    state.quantity = parseFormattedNumber(formatted);
+    recalcAndRender();
+  });
+  priceInput.addEventListener("input", function(){
+    var formatted = formatNumberInput(priceInput.value);
+    priceInput.value = formatted;
+    state.price = parseFormattedNumber(formatted);
+    recalcAndRender();
+  });
+  unitInput.addEventListener("input", function(){
+    state.unit = unitInput.value || "個";
+    unitLabel1.textContent = state.unit;
+    unitLabel2.textContent = state.unit;
+  });
+
+  // ---------- 確認モーダル(iOS対応: confirm()不使用) ----------
+  function askConfirm(text, onOk){
+    confirmText.textContent = text;
+    pendingDelete = onOk;
+    confirmModal.classList.add("show");
+  }
+  confirmOk.addEventListener("click", function(){
+    if(pendingDelete) pendingDelete();
+    pendingDelete = null;
+    confirmModal.classList.remove("show");
+  });
+  confirmCancel.addEventListener("click", function(){
+    pendingDelete = null;
+    confirmModal.classList.remove("show");
+  });
+
+  // ---------- 計算ロジック ----------
+  function calculate(qtyMult, priceMult, varMult, fixMult){
+    qtyMult = qtyMult || 1;
+    priceMult = priceMult || 1;
+    varMult = varMult || 1;
+    fixMult = fixMult || 1;
+
+    var qty = state.quantity * qtyMult;
+    var price = state.price * priceMult;
+    var revenue = qty * price;
+
+    var variableTotal = 0, fixedTotal = 0;
+    state.items.forEach(function(item){
+      if(item.type === "variable") variableTotal += item.amount * varMult;
+      else fixedTotal += item.amount * fixMult;
+    });
+
+    var totalCost = variableTotal + fixedTotal;
+    var profit = revenue - totalCost;
+    var variableRate = revenue > 0 ? variableTotal / revenue : 0;
+    var bepRevenue = (variableRate < 1) ? fixedTotal / (1 - variableRate) : NaN;
+    var bepQuantity = price > 0 ? bepRevenue / price : NaN;
+    var safetyMargin = revenue > 0 ? ((revenue - bepRevenue) / revenue) * 100 : NaN;
+
+    return {
+      qty: qty, price: price, revenue: revenue,
+      variableTotal: variableTotal, fixedTotal: fixedTotal, totalCost: totalCost,
+      profit: profit, variableRate: variableRate * 100,
+      bepRevenue: bepRevenue, bepQuantity: bepQuantity, safetyMargin: safetyMargin
+    };
+  }
+
+  // ---------- 結果描画 ----------
+  function renderResults(calc){
+    document.getElementById("resRevenue").textContent = yen(calc.revenue);
+    document.getElementById("resVariable").textContent = yen(calc.variableTotal);
+    document.getElementById("resFixed").textContent = yen(calc.fixedTotal);
+    document.getElementById("resTotalCost").textContent = yen(calc.totalCost);
+    var profitEl = document.getElementById("resProfit");
+    profitEl.textContent = yen(calc.profit);
+    profitEl.className = "value " + (calc.profit >= 0 ? "safe" : "danger");
+    document.getElementById("resVarRate").textContent = pct(calc.variableRate);
+    document.getElementById("resBepRevenue").textContent = yen(calc.bepRevenue);
+    document.getElementById("resBepQty").textContent =
+      isFinite(calc.bepQuantity) ? (Math.round(calc.bepQuantity*10)/10) + " " + state.unit : "-";
+    var safetyEl = document.getElementById("resSafety");
+    safetyEl.textContent = pct(calc.safetyMargin);
+    safetyEl.className = "value " + (calc.safetyMargin >= 0 ? "safe" : "danger");
+  }
+
+  // ---------- グラフ描画 ----------
+  function drawChart(calc, qtyMult, priceMult, varMult, fixMult){
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    var w = rect.width || 320;
+    var h = 220;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+
+    var maxQty = Math.max(calc.qty, isFinite(calc.bepQuantity) ? calc.bepQuantity : 0) * 1.6 || 100;
+    var price = calc.price;
+    var variableTotal = calc.variableTotal;
+    var fixedTotal = calc.fixedTotal;
+    var qtyRef = calc.qty || 1;
+    var varPerUnit = qtyRef > 0 ? variableTotal / qtyRef : 0;
+
+    var padding = {left:55, right:15, top:15, bottom:30};
+    var plotW = w - padding.left - padding.right;
+    var plotH = h - padding.top - padding.bottom;
+
+    function costAt(q){ return fixedTotal + varPerUnit * q; }
+    function revAt(q){ return price * q; }
+
+    var maxY = Math.max(costAt(maxQty), revAt(maxQty), fixedTotal) * 1.1 || 1;
+
+    function xPix(q){ return padding.left + (q/maxQty) * plotW; }
+    function yPix(v){ return padding.top + plotH - (v/maxY) * plotH; }
+
+    // 軸
+    ctx.strokeStyle = "#ccd6d0";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padding.left, padding.top);
+    ctx.lineTo(padding.left, padding.top + plotH);
+    ctx.lineTo(padding.left + plotW, padding.top + plotH);
+    ctx.stroke();
+
+    ctx.fillStyle = "#8a9690";
+    ctx.font = "10px sans-serif";
+    ctx.fillText("0", padding.left-4, padding.top+plotH+12);
+    ctx.fillText(Math.round(maxQty)+state.unit, padding.left+plotW-30, padding.top+plotH+12);
+    ctx.save();
+    ctx.textAlign = "right";
+    ctx.fillText(yen(maxY), padding.left-4, padding.top+8);
+    ctx.restore();
+
+    // 総原価線
+    ctx.strokeStyle = "#e74c3c";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(xPix(0), yPix(costAt(0)));
+    ctx.lineTo(xPix(maxQty), yPix(costAt(maxQty)));
+    ctx.stroke();
+
+    // 売上高線
+    ctx.strokeStyle = "#27ae60";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(xPix(0), yPix(revAt(0)));
+    ctx.lineTo(xPix(maxQty), yPix(revAt(maxQty)));
+    ctx.stroke();
+
+    // 損益分岐点
+    if(isFinite(calc.bepQuantity) && calc.bepQuantity >= 0 && calc.bepQuantity <= maxQty){
+      var bx = xPix(calc.bepQuantity);
+      var by = yPix(revAt(calc.bepQuantity));
+      ctx.fillStyle = "#e67e22";
+      ctx.beginPath();
+      ctx.arc(bx, by, 5, 0, Math.PI*2);
+      ctx.fill();
+      ctx.strokeStyle = "#e67e22";
+      ctx.setLineDash([3,3]);
+      ctx.beginPath();
+      ctx.moveTo(bx, padding.top);
+      ctx.lineTo(bx, padding.top+plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 現在の数量マーカー
+    if(calc.qty <= maxQty){
+      var cx = xPix(calc.qty);
+      var cy = yPix(revAt(calc.qty));
+      ctx.fillStyle = "#2c7a4b";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  // ---------- 再計算・再描画まとめ ----------
+  function getSimMultipliers(){
+    return {
+      qty: (parseFloat(simQty.value)||100)/100,
+      price: (parseFloat(simPrice.value)||100)/100,
+      varM: (parseFloat(simVar.value)||100)/100,
+      fixM: (parseFloat(simFix.value)||100)/100
+    };
+  }
+
+  function recalcAndRender(){
+    var m = getSimMultipliers();
+    var calc = calculate(m.qty, m.price, m.varM, m.fixM);
+    renderResults(calc);
+    drawChart(calc, m.qty, m.price, m.varM, m.fixM);
+  }
+
+  [simQty, simPrice, simVar, simFix].forEach(function(slider){
+    slider.addEventListener("input", function(){
+      simQtyVal.textContent = simQty.value + "%";
+      simPriceVal.textContent = simPrice.value + "%";
+      simVarVal.textContent = simVar.value + "%";
+      simFixVal.textContent = simFix.value + "%";
+      recalcAndRender();
+    });
+  });
+
+  resetSimBtn.addEventListener("click", function(){
+    simQty.value = 100; simPrice.value = 100; simVar.value = 100; simFix.value = 100;
+    simQtyVal.textContent = "100%"; simPriceVal.textContent = "100%";
+    simVarVal.textContent = "100%"; simFixVal.textContent = "100%";
+    recalcAndRender();
+  });
+
+  window.addEventListener("resize", recalcAndRender);
+
+  // ---------- 保存・呼び出し ----------
+  var STORAGE_KEY = "costCalcApp_projects_v1";
+
+  function getSavedProjects(){
+    var raw = safeLocalStorageGet(STORAGE_KEY);
+    if(!raw) return [];
+    try{ return JSON.parse(raw); }catch(e){ return []; }
+  }
+  function setSavedProjects(list){
+    safeLocalStorageSet(STORAGE_KEY, JSON.stringify(list));
+  }
+
+  function renderSavedList(){
+    var list = getSavedProjects();
+    savedList.innerHTML = "";
+    if(list.length === 0){
+      savedList.innerHTML = '<p class="help">保存されたプロジェクトはまだありません。</p>';
+      return;
+    }
+    list.forEach(function(proj){
+      var row = document.createElement("div");
+      row.className = "saved-item";
+      var nameSpan = document.createElement("span");
+      nameSpan.className = "name";
+      nameSpan.textContent = proj.name;
+      var actions = document.createElement("div");
+      actions.className = "actions";
+      var loadB = document.createElement("button");
+      loadB.className = "load-b";
+      loadB.textContent = "読込";
+      loadB.addEventListener("click", function(){
+        state.unit = proj.unit;
+        state.quantity = proj.quantity;
+        state.price = proj.price;
+        state.items = proj.items.map(function(it){
+          return {id: idCounter++, name:it.name, amount:it.amount, type:it.type};
+        });
+        quantityInput.value = formatNumberInput(state.quantity);
+        priceInput.value = formatNumberInput(state.price);
+        unitInput.value = state.unit;
+        unitLabel1.textContent = state.unit;
+        unitLabel2.textContent = state.unit;
+        renderItems();
+        recalcAndRender();
+        showToast("「" + proj.name + "」を読み込みました");
+      });
+      var delB = document.createElement("button");
+      delB.className = "del-b";
+      delB.textContent = "削除";
+      delB.addEventListener("click", function(){
+        askConfirm("プロジェクト「" + proj.name + "」を削除しますか?", function(){
+          var newList = getSavedProjects().filter(function(p){ return p.name !== proj.name; });
+          setSavedProjects(newList);
+          renderSavedList();
+          showToast("削除しました");
+        });
+      });
+      actions.appendChild(loadB);
+      actions.appendChild(delB);
+      row.appendChild(nameSpan);
+      row.appendChild(actions);
+      savedList.appendChild(row);
+    });
+  }
+
+  saveBtn.addEventListener("click", function(){
+    var name = projectNameInput.value.trim();
+    if(!name){
+      showToast("プロジェクト名を入力してください");
+      return;
+    }
+    var list = getSavedProjects();
+    var existingIdx = list.findIndex(function(p){ return p.name === name; });
+    var newProj = {
+      name: name, unit: state.unit, quantity: state.quantity, price: state.price,
+      items: state.items.map(function(it){ return {name:it.name, amount:it.amount, type:it.type}; })
+    };
+    if(existingIdx >= 0) list[existingIdx] = newProj;
+    else list.push(newProj);
+    setSavedProjects(list);
+    renderSavedList();
+    showToast("保存しました");
+  });
+
+  // ---------- TSVエクスポート(クリップボード) ----------
+  function buildTSV(withHeader){
+    var m = getSimMultipliers();
+    var calc = calculate(m.qty, m.price, m.varM, m.fixM);
+    var lines = [];
+    if(withHeader) lines.push(["科目","金額","分類"].join("\t"));
+    state.items.forEach(function(it){
+      lines.push([it.name, it.amount, it.type==="variable"?"変動費":"固定費"].join("\t"));
+    });
+    lines.push("");
+    if(withHeader) lines.push(["項目","値"].join("\t"));
+    lines.push(["数量", calc.qty].join("\t"));
+    lines.push(["単価", calc.price].join("\t"));
+    lines.push(["売上高", Math.round(calc.revenue)].join("\t"));
+    lines.push(["変動費合計", Math.round(calc.variableTotal)].join("\t"));
+    lines.push(["固定費合計", Math.round(calc.fixedTotal)].join("\t"));
+    lines.push(["利益", Math.round(calc.profit)].join("\t"));
+    lines.push(["損益分岐点売上高", Math.round(calc.bepRevenue)].join("\t"));
+    lines.push(["損益分岐点数量", Math.round(calc.bepQuantity*10)/10].join("\t"));
+    lines.push(["安全余裕率(%)", Math.round(calc.safetyMargin*10)/10].join("\t"));
+    return lines.join("\n");
+  }
+
+  function copyToClipboard(text){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){
+        showToast("コピーしました");
+      }).catch(function(){
+        fallbackCopy(text);
+      });
+    } else {
+      fallbackCopy(text);
+    }
+  }
+  function fallbackCopy(text){
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try{ document.execCommand("copy"); showToast("コピーしました"); }
+    catch(e){ showToast("コピーに失敗しました"); }
+    document.body.removeChild(ta);
+  }
+
+  exportBtn.addEventListener("click", function(){
+    copyToClipboard(buildTSV(true));
+  });
+
+  // ---------- 初期化 ----------
+  industrySelect.value = "rice";
+  loadIndustry("rice");
+  renderSavedList();
+
+})();
+</script>
+</body>
+</html>
